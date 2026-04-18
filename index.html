@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Home Automation — ESP32 Project</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f5f7ff;
+  --white: #ffffff;
+  --surface: #ffffff;
+  --surface2: #eef1ff;
+  --accent: #4361ee;
+  --accent2: #06d6a0;
+  --accent3: #f72585;
+  --text: #0d1117;
+  --muted: #6b7080;
+  --border: rgba(67,97,238,0.10);
+  --shadow-sm: 0 2px 12px rgba(67,97,238,0.08);
+  --shadow-md: 0 6px 28px rgba(67,97,238,0.12);
+  --shadow-lg: 0 16px 56px rgba(67,97,238,0.16);
+}
+*,*::before,*::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif; overflow-x:hidden; }
+
+/* ── NAV ── */
+nav {
+  position:fixed; top:0; left:0; right:0; z-index:200;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 48px; height:64px;
+  background:rgba(245,247,255,0.88);
+  backdrop-filter:blur(20px) saturate(180%);
+  border-bottom:1px solid var(--border);
+  transition:box-shadow 0.3s;
+}
+nav.scrolled { box-shadow:var(--shadow-sm); }
+.nav-logo {
+  font-family:'Syne',sans-serif; font-weight:800; font-size:1.05rem;
+  letter-spacing:1.5px; color:var(--text); text-decoration:none;
+  display:flex; align-items:center; gap:8px;
+}
+.nav-logo .logo-dot {
+  width:8px; height:8px; border-radius:50%; background:var(--accent);
+  animation:logoPulse 2.5s ease-in-out infinite;
+}
+@keyframes logoPulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.4);opacity:0.7} }
+.nav-logo span { color:var(--accent); }
+.nav-links { display:flex; gap:8px; list-style:none; }
+.nav-links a {
+  color:var(--muted); text-decoration:none; font-size:0.85rem; font-weight:500;
+  padding:6px 14px; border-radius:8px; transition:all 0.2s;
+}
+.nav-links a:hover { color:var(--accent); background:rgba(67,97,238,0.07); }
+
+
+.hero-actions {
+  display:flex; flex-wrap:wrap; gap:14px; justify-content:center;
+  margin-bottom:44px; animation:fadeUp 0.7s 0.35s ease both;
+}
+.cta-btn {
+  text-decoration:none; border-radius:14px; padding:14px 22px;
+  font-size:0.9rem; font-weight:700; letter-spacing:0.2px;
+  transition:transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+  display:inline-flex; align-items:center; gap:10px;
+}
+.cta-primary {
+  background:linear-gradient(135deg,var(--accent) 0%, #5b7cff 100%);
+  color:#fff; box-shadow:var(--shadow-md);
+}
+.cta-secondary {
+  background:var(--white); color:var(--accent);
+  border:1.5px solid rgba(67,97,238,0.18); box-shadow:var(--shadow-sm);
+}
+.cta-btn:hover { transform:translateY(-2px); }
+.report-card {
+  background:linear-gradient(135deg,#ffffff 0%, #f8f9ff 100%);
+  border:1.5px solid rgba(67,97,238,0.12);
+  border-radius:24px; padding:30px; box-shadow:var(--shadow-md);
+}
+.report-layout {
+  display:grid; grid-template-columns:1.15fr 0.85fr; gap:24px; align-items:start;
+}
+@media(max-width:768px){.report-layout{grid-template-columns:1fr}}
+.report-meta {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:20px 0 24px;
+}
+@media(max-width:560px){.report-meta{grid-template-columns:1fr}}
+.report-meta-box {
+  background:var(--white); border:1.5px solid rgba(67,97,238,0.10);
+  border-radius:16px; padding:14px 16px; box-shadow:var(--shadow-sm);
+}
+.report-meta-label {
+  font-size:0.72rem; font-weight:700; letter-spacing:1.5px;
+  text-transform:uppercase; color:var(--muted); margin-bottom:6px;
+}
+.report-meta-value {
+  font-size:0.95rem; font-weight:700; color:var(--text);
+}
+.report-desc {
+  color:var(--muted); font-size:0.92rem; line-height:1.9;
+}
+.report-points {
+  display:flex; flex-direction:column; gap:12px;
+}
+.report-point {
+  background:var(--bg); border:1.5px solid rgba(67,97,238,0.08);
+  border-radius:15px; padding:14px 16px;
+}
+.report-point-title {
+  font-weight:700; font-size:0.88rem; color:var(--text); margin-bottom:4px;
+}
+.report-point-desc {
+  font-size:0.8rem; color:var(--muted); line-height:1.65;
+}
+.report-actions {
+  display:flex; flex-wrap:wrap; gap:12px; margin-top:22px;
+}
+
+/* ── HERO ── */
+.hero {
+  min-height:100vh; display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  text-align:center; padding:100px 24px 80px;
+  position:relative; overflow:hidden;
+}
+.hero-orb {
+  position:absolute; border-radius:50%; pointer-events:none;
+  animation:orbFloat 8s ease-in-out infinite;
+}
+.hero-orb1 { width:500px; height:500px; top:-150px; left:-100px; background:radial-gradient(circle,rgba(67,97,238,0.10) 0%,transparent 70%); }
+.hero-orb2 { width:400px; height:400px; bottom:-100px; right:-80px; background:radial-gradient(circle,rgba(6,214,160,0.09) 0%,transparent 70%); animation-delay:-4s; }
+.hero-orb3 { width:300px; height:300px; top:30%; right:5%; background:radial-gradient(circle,rgba(247,37,133,0.07) 0%,transparent 70%); animation-delay:-2s; }
+@keyframes orbFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-20px)} }
+
+.hero-eyebrow {
+  display:inline-flex; align-items:center; gap:8px;
+  background:rgba(67,97,238,0.08); border:1.5px solid rgba(67,97,238,0.20);
+  border-radius:100px; padding:7px 20px; margin-bottom:32px;
+  font-size:0.75rem; font-weight:700; color:var(--accent);
+  letter-spacing:2px; text-transform:uppercase;
+  animation:fadeUp 0.7s ease both;
+}
+.blink { width:7px; height:7px; border-radius:50%; background:var(--accent2); animation:blink 1.4s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+.hero h1 {
+  font-family:'Syne',sans-serif;
+  font-size:clamp(3rem,8vw,6rem); font-weight:800;
+  line-height:1.02; letter-spacing:-2px; margin-bottom:24px;
+  color:var(--text); animation:fadeUp 0.7s 0.1s ease both;
+}
+.hero h1 em {
+  font-style:normal;
+  background:linear-gradient(135deg,var(--accent) 0%,var(--accent2) 100%);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+}
+.hero-desc {
+  font-size:1.08rem; color:var(--muted); max-width:540px; line-height:1.80;
+  margin-bottom:40px; animation:fadeUp 0.7s 0.2s ease both;
+}
+.hero-pills {
+  display:flex; flex-wrap:wrap; gap:10px; justify-content:center;
+  margin-bottom:52px; animation:fadeUp 0.7s 0.3s ease both;
+}
+.pill {
+  background:var(--white); border:1.5px solid rgba(67,97,238,0.15);
+  border-radius:100px; padding:7px 18px; font-size:0.82rem;
+  font-weight:500; color:var(--muted); box-shadow:var(--shadow-sm);
+  transition:all 0.2s;
+}
+.pill:hover { border-color:var(--accent); color:var(--accent); transform:translateY(-2px); }
+
+.hero-stats {
+  display:flex; gap:52px; justify-content:center;
+  animation:fadeUp 0.7s 0.4s ease both;
+}
+.stat-val {
+  font-family:'Syne',sans-serif; font-size:2.2rem; font-weight:800;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  line-height:1;
+}
+.stat-label { font-size:0.75rem; color:var(--muted); margin-top:5px; letter-spacing:0.5px; font-weight:500; }
+
+@keyframes fadeUp { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+
+/* ── SECTION COMMON ── */
+.section { padding:96px 48px; max-width:1180px; margin:0 auto; }
+.section-eyebrow { font-size:0.72rem; font-weight:700; letter-spacing:2.5px; text-transform:uppercase; color:var(--accent); margin-bottom:10px; }
+.section-title { font-family:'Syne',sans-serif; font-size:clamp(1.8rem,3.5vw,2.6rem); font-weight:800; line-height:1.15; margin-bottom:14px; color:var(--text); }
+.section-sub { color:var(--muted); font-size:0.97rem; max-width:520px; line-height:1.80; margin-bottom:52px; }
+.divider { width:100%; height:1px; background:linear-gradient(90deg,transparent,rgba(67,97,238,0.15),transparent); }
+
+/* ── SCROLL REVEAL ── */
+.reveal { opacity:0; transform:translateY(32px); transition:opacity 0.7s ease, transform 0.7s ease; }
+.reveal.visible { opacity:1; transform:translateY(0); }
+.reveal-delay-1 { transition-delay:0.1s; }
+.reveal-delay-2 { transition-delay:0.2s; }
+.reveal-delay-3 { transition-delay:0.3s; }
+
+/* ── OVERVIEW CARDS ── */
+.grid-3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; }
+.card {
+  background:var(--white); border:1.5px solid rgba(67,97,238,0.10);
+  border-radius:20px; padding:28px 22px; box-shadow:var(--shadow-sm);
+  transition:transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s;
+}
+.card:hover { transform:translateY(-6px); box-shadow:var(--shadow-md); border-color:rgba(67,97,238,0.30); }
+.card-icon { width:48px; height:48px; border-radius:14px; background:rgba(67,97,238,0.09); display:flex; align-items:center; justify-content:center; font-size:22px; margin-bottom:16px; }
+.card-title { font-family:'Syne',sans-serif; font-weight:700; font-size:1rem; margin-bottom:7px; color:var(--text); }
+.card-desc { font-size:0.84rem; color:var(--muted); line-height:1.65; }
+
+/* ── COMPONENTS ── */
+.comp-layout { display:grid; grid-template-columns:1fr 1fr; gap:52px; align-items:start; }
+@media(max-width:768px){.comp-layout{grid-template-columns:1fr}}
+.comp-table { width:100%; border-collapse:collapse; }
+.comp-table thead tr { border-bottom:2px solid rgba(67,97,238,0.14); }
+.comp-table th { text-align:left; font-size:0.72rem; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); padding:10px 14px; }
+.comp-table td { padding:11px 14px; font-size:0.87rem; border-bottom:1px solid rgba(67,97,238,0.07); transition:background 0.15s; }
+.comp-table tr:hover td { background:rgba(67,97,238,0.03); }
+.tag { font-size:0.72rem; font-weight:700; letter-spacing:0.3px; padding:3px 10px; border-radius:100px; display:inline-block; }
+.tag-hw { background:rgba(67,97,238,0.09); color:var(--accent); }
+.tag-sw { background:rgba(6,214,160,0.10); color:#059669; }
+
+.sw-list { display:flex; flex-direction:column; gap:10px; }
+.sw-row {
+  background:var(--white); border:1.5px solid rgba(67,97,238,0.10);
+  border-radius:13px; padding:13px 18px;
+  display:flex; align-items:center; gap:14px; box-shadow:var(--shadow-sm);
+  transition:border-color 0.2s, transform 0.2s;
+}
+.sw-row:hover { border-color:rgba(67,97,238,0.30); transform:translateX(4px); }
+.sw-dot { width:9px; height:9px; border-radius:50%; background:var(--accent); flex-shrink:0; }
+.sw-dot.g { background:var(--accent2); }
+.sw-row-name { font-weight:600; font-size:0.88rem; color:var(--text); }
+.sw-row-desc { font-size:0.77rem; color:var(--muted); margin-top:1px; }
+
+/* ── CIRCUIT ── */
+.pin-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; margin-bottom:36px; }
+.pin-block { background:var(--white); border:1.5px solid rgba(67,97,238,0.10); border-radius:14px; padding:20px; box-shadow:var(--shadow-sm); }
+.pin-block-title { font-family:'Syne',sans-serif; font-weight:700; font-size:0.87rem; color:var(--accent); margin-bottom:12px; }
+.pin-row { display:flex; justify-content:space-between; align-items:center; font-size:0.82rem; padding:7px 0; border-bottom:1px solid rgba(67,97,238,0.07); }
+.pin-row:last-child { border-bottom:none; }
+.pin-val { font-family:'DM Mono','Courier New',monospace; color:#059669; font-size:0.79rem; font-weight:700; }
+
+/* ── PHOTOS / LIGHTBOX ── */
+.photos-grid { display:grid; grid-template-columns:2fr 1fr 1fr; grid-template-rows:auto auto; gap:14px; }
+.photo-item {
+  border-radius:18px; overflow:hidden; position:relative;
+  border:1.5px solid rgba(67,97,238,0.10); box-shadow:var(--shadow-sm);
+  cursor:zoom-in; background:var(--surface2);
+  transition:transform 0.35s cubic-bezier(.34,1.56,.64,1), box-shadow 0.3s;
+}
+.photo-item:hover { transform:scale(1.03); box-shadow:var(--shadow-lg); }
+.photo-item:first-child { grid-row:span 2; }
+.photo-item img { width:100%; height:100%; object-fit:cover; display:block; min-height:200px; transition:transform 0.5s ease; }
+.photo-item:hover img { transform:scale(1.05); }
+.photo-caption {
+  position:absolute; bottom:0; left:0; right:0;
+  background:linear-gradient(transparent,rgba(13,17,23,0.80));
+  padding:36px 14px 12px; font-size:0.77rem; font-weight:500;
+  color:rgba(255,255,255,0.90); letter-spacing:0.2px;
+  transform:translateY(4px); transition:transform 0.3s;
+}
+.photo-item:hover .photo-caption { transform:translateY(0); }
+.photo-zoom-icon {
+  position:absolute; top:12px; right:12px;
+  width:30px; height:30px; border-radius:50%;
+  background:rgba(255,255,255,0.90); display:flex; align-items:center; justify-content:center;
+  font-size:13px; opacity:0; transition:opacity 0.2s;
+}
+.photo-item:hover .photo-zoom-icon { opacity:1; }
+
+/* LIGHTBOX */
+.lightbox {
+  position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0); backdrop-filter:blur(0px);
+  display:flex; align-items:center; justify-content:center;
+  opacity:0; pointer-events:none;
+  transition:opacity 0.3s, background 0.3s, backdrop-filter 0.3s;
+}
+.lightbox.open {
+  opacity:1; pointer-events:all;
+  background:rgba(0,0,0,0.85); backdrop-filter:blur(12px);
+}
+.lightbox-img {
+  max-width:90vw; max-height:88vh; border-radius:16px;
+  box-shadow:0 24px 80px rgba(0,0,0,0.6);
+  transform:scale(0.88); transition:transform 0.35s cubic-bezier(.34,1.56,.64,1);
+  object-fit:contain; display:block;
+}
+.lightbox.open .lightbox-img { transform:scale(1); }
+.lightbox-close {
+  position:absolute; top:20px; right:20px; width:42px; height:42px;
+  border-radius:50%; background:rgba(255,255,255,0.12); border:none;
+  color:white; font-size:20px; cursor:pointer; display:flex; align-items:center; justify-content:center;
+  transition:background 0.2s, transform 0.2s;
+}
+.lightbox-close:hover { background:rgba(255,255,255,0.25); transform:scale(1.1); }
+.lightbox-caption {
+  position:absolute; bottom:20px; left:50%; transform:translateX(-50%);
+  background:rgba(255,255,255,0.10); border-radius:100px; padding:7px 20px;
+  font-size:0.82rem; color:rgba(255,255,255,0.85); white-space:nowrap;
+}
+.lightbox-nav {
+  position:absolute; top:50%; transform:translateY(-50%);
+  background:rgba(255,255,255,0.10); border:none; color:white;
+  width:46px; height:46px; border-radius:50%; font-size:18px; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  transition:background 0.2s, transform 0.2s;
+}
+.lightbox-nav:hover { background:rgba(255,255,255,0.22); }
+.lightbox-prev { left:20px; }
+.lightbox-next { right:20px; }
+
+/* ── CIRCUIT IMAGE ── */
+.circuit-img-wrap {
+  border-radius:18px; overflow:hidden; border:1.5px solid rgba(67,97,238,0.12);
+  box-shadow:var(--shadow-md); cursor:zoom-in;
+  transition:transform 0.3s, box-shadow 0.3s;
+}
+.circuit-img-wrap:hover { transform:scale(1.01); box-shadow:var(--shadow-lg); }
+.circuit-img-wrap img { width:100%; display:block; }
+
+/* ── DASHBOARD ── */
+.dash-shell {
+  background:var(--white); border:1.5px solid rgba(67,97,238,0.12);
+  border-radius:22px; overflow:hidden; box-shadow:var(--shadow-md);
+}
+.dash-titlebar {
+  background:var(--bg); padding:14px 24px; border-bottom:1px solid rgba(67,97,238,0.08);
+  display:flex; align-items:center; gap:8px;
+}
+.wb { width:11px; height:11px; border-radius:50%; }
+.wb.r{background:#ff5f57} .wb.y{background:#ffbd2e} .wb.g{background:#28ca41}
+.dash-url { margin-left:10px; background:var(--white); border-radius:7px; padding:4px 16px; font-size:0.79rem; color:var(--muted); font-family:monospace; border:1px solid rgba(67,97,238,0.12); }
+.dash-body { padding:28px; display:grid; grid-template-columns:1fr 1.1fr; gap:28px; align-items:center; }
+@media(max-width:768px){.dash-body{grid-template-columns:1fr}}
+.dash-screenshot { border-radius:12px; overflow:hidden; border:1.5px solid rgba(67,97,238,0.10); cursor:zoom-in; transition:transform 0.3s; }
+.dash-screenshot:hover { transform:scale(1.02); }
+.dash-screenshot img { width:100%; display:block; }
+.feature-list { display:flex; flex-direction:column; gap:12px; }
+.feature-item {
+  display:flex; gap:14px; background:var(--bg); border-radius:13px;
+  padding:15px; border:1.5px solid rgba(67,97,238,0.08);
+  transition:border-color 0.2s, transform 0.2s;
+}
+.feature-item:hover { border-color:rgba(67,97,238,0.28); transform:translateX(4px); }
+.fi-icon { width:37px; height:37px; border-radius:10px; background:rgba(67,97,238,0.09); display:flex; align-items:center; justify-content:center; font-size:16px; flex-shrink:0; }
+.fi-title { font-weight:600; font-size:0.87rem; margin-bottom:2px; color:var(--text); }
+.fi-desc { font-size:0.77rem; color:var(--muted); line-height:1.55; }
+
+/* ── HOW IT WORKS ── */
+.steps { display:flex; flex-direction:column; }
+.step { display:flex; gap:26px; padding:26px 0; border-bottom:1px solid rgba(67,97,238,0.08); }
+.step:last-child { border-bottom:none; }
+.step-num { font-family:'Syne',sans-serif; font-size:2.4rem; font-weight:800; color:rgba(67,97,238,0.14); min-width:58px; line-height:1; flex-shrink:0; }
+.step-title { font-family:'Syne',sans-serif; font-weight:700; font-size:1.02rem; margin-bottom:6px; color:var(--text); }
+.step-desc { color:var(--muted); font-size:0.87rem; line-height:1.72; }
+.step-tags { display:flex; gap:7px; margin-top:10px; flex-wrap:wrap; }
+.step-tag { background:rgba(67,97,238,0.07); color:var(--accent); border-radius:100px; padding:3px 12px; font-size:0.72rem; font-weight:700; border:1px solid rgba(67,97,238,0.14); }
+
+/* ── FOOTER ── */
+footer {
+  background:var(--white); border-top:1.5px solid rgba(67,97,238,0.10);
+  padding:36px 48px; display:flex; align-items:center;
+  justify-content:space-between; flex-wrap:wrap; gap:16px;
+}
+.footer-brand { font-family:'Syne',sans-serif; font-weight:800; font-size:1rem; color:var(--text); }
+.footer-brand span { color:var(--accent); }
+.footer-note { color:var(--muted); font-size:0.82rem; }
+.footer-tags { display:flex; gap:8px; flex-wrap:wrap; }
+.footer-tag { background:var(--bg); border:1.5px solid rgba(67,97,238,0.12); border-radius:100px; padding:4px 14px; font-size:0.75rem; color:var(--muted); }
+
+@media(max-width:640px){
+  nav { padding:0 20px; }
+  .nav-links { display:none; }
+  .section { padding:64px 20px; }
+  .photos-grid { grid-template-columns:1fr 1fr; }
+  .photos-grid .photo-item:first-child { grid-column:span 2; grid-row:auto; }
+  footer { padding:28px 20px; flex-direction:column; align-items:flex-start; }
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav id="navbar">
+  <a class="nav-logo" href="#">
+    <div class="logo-dot"></div>
+    SMART<span>HOME</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#components">Components</a></li>
+    <li><a href="#circuit">Circuit</a></li>
+    <li><a href="#hardware">Hardware</a></li>
+    <li><a href="#dashboard">Dashboard</a></li>
+    <li><a href="#report">Report</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-orb hero-orb1"></div>
+  <div class="hero-orb hero-orb2"></div>
+  <div class="hero-orb hero-orb3"></div>
+  <div class="hero-eyebrow"><div class="blink"></div> · Shreyash IoT Mini Project — B.Tech EE · </div>
+  <h1>Smart Home<br><em>Automation</em></h1>
+  <p class="hero-desc">WiFi-controlled relay system using ESP32 — control lights and fans from any browser, with real-time temperature & humidity monitoring on OLED and web dashboard.</p>
+  <div class="hero-pills">
+    <div class="pill">ESP32 DevKit</div>
+    <div class="pill">2-Channel Relay</div>
+    <div class="pill">DHT11 Sensor</div>
+    <div class="pill">OLED Display</div>
+    <div class="pill">Web Dashboard</div>
+    <div class="pill">230V AC Load</div>
+  </div>
+
+  <div class="hero-actions">
+    <a class="cta-btn cta-primary" href="#report">📄 View Report Section</a>
+    <a class="cta-btn cta-secondary" href="Smart_Home_Automation_Report.pdf" download>⬇ Download Report PDF</a>
+  </div>
+
+  <div class="hero-stats">
+    <div class="stat"><div class="stat-val">2</div><div class="stat-label">AC Loads</div></div>
+    <div class="stat"><div class="stat-val">230V</div><div class="stat-label">AC Supply</div></div>
+    <div class="stat"><div class="stat-val">WiFi</div><div class="stat-label">Control</div></div>
+    <div class="stat"><div class="stat-val">Live</div><div class="stat-label">DHT11 Data</div></div>
+  </div>
+</section>
+
+<!-- OVERVIEW -->
+<section class="section reveal" id="overview">
+  <div class="section-eyebrow">What it does</div>
+  <h2 class="section-title">Control your home<br>from your browser</h2>
+  <p class="section-sub">A complete IoT home automation system — connect to ESP32 WiFi, open the dashboard, control real 230V AC loads wirelessly with live sensor data.</p>
+  <div class="grid-3">
+    <div class="card reveal reveal-delay-1"><div class="card-icon">💡</div><div class="card-title">Light Control</div><div class="card-desc">Toggle AC bulb ON/OFF from browser. GPIO 23 drives Relay 1 with active-LOW logic.</div></div>
+    <div class="card reveal reveal-delay-2"><div class="card-icon">🌀</div><div class="card-title">Fan Control</div><div class="card-desc">Control ceiling fan wirelessly. GPIO 22 drives Relay 2 for AC fan switching.</div></div>
+    <div class="card reveal reveal-delay-3"><div class="card-icon">🌡️</div><div class="card-title">Environment Monitor</div><div class="card-desc">DHT11 reads real-time temperature & humidity shown on dashboard and OLED.</div></div>
+    <div class="card reveal reveal-delay-1"><div class="card-icon">📟</div><div class="card-title">OLED Display</div><div class="card-desc">SSD1306 shows temp, humidity, and relay state locally — no phone needed.</div></div>
+    <div class="card reveal reveal-delay-2"><div class="card-icon">📡</div><div class="card-title">WiFi Hosted</div><div class="card-desc">ESP32 hosts full web server on local network. No internet required.</div></div>
+    <div class="card reveal reveal-delay-3"><div class="card-icon">⚡</div><div class="card-title">Auto Reconnect</div><div class="card-desc">On power-up ESP32 auto-connects to saved WiFi. No laptop after upload.</div></div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- COMPONENTS -->
+<section class="section reveal" id="components">
+  <div class="section-eyebrow">Bill of Materials</div>
+  <h2 class="section-title">Components used</h2>
+  <p class="section-sub">Hardware and software stack for the complete build.</p>
+  <div class="comp-layout">
+    <div class="reveal">
+      <table class="comp-table">
+        <thead><tr><th>Component</th><th>Spec</th><th>Type</th></tr></thead>
+        <tbody>
+          <tr><td>ESP32 DevKit V1</td><td>240MHz, WiFi+BT</td><td><span class="tag tag-hw">Hardware</span></td></tr>
+          <tr><td>2-Channel Relay</td><td>SRD-05VDC, 10A 250VAC</td><td><span class="tag tag-hw">Hardware</span></td></tr>
+          <tr><td>DHT11 Sensor</td><td>0–50°C, 20–90% RH</td><td><span class="tag tag-hw">Hardware</span></td></tr>
+          <tr><td>OLED Display</td><td>SSD1306, 128×64, I2C</td><td><span class="tag tag-hw">Hardware</span></td></tr>
+          <tr><td>AC Bulb / Fan</td><td>230V loads</td><td><span class="tag tag-hw">Hardware</span></td></tr>
+          <tr><td>Breadboard</td><td>830 tie-points</td><td><span class="tag tag-hw">Hardware</span></td></tr>
+          <tr><td>5V USB Adapter</td><td>Power supply</td><td><span class="tag tag-hw">Hardware</span></td></tr>
+          <tr><td>Jumper Wires</td><td>M-M / M-F set</td><td><span class="tag tag-hw">Hardware</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="reveal reveal-delay-2">
+      <div class="section-eyebrow" style="margin-bottom:14px">Software Stack</div>
+      <div class="sw-list">
+        <div class="sw-row"><div class="sw-dot"></div><div><div class="sw-row-name">Arduino IDE</div><div class="sw-row-desc">Code editor & uploader for ESP32</div></div></div>
+        <div class="sw-row"><div class="sw-dot"></div><div><div class="sw-row-name">WiFi + WebServer</div><div class="sw-row-desc">Built-in ESP32 WiFi & HTTP server</div></div></div>
+        <div class="sw-row"><div class="sw-dot g"></div><div><div class="sw-row-name">DHT Library</div><div class="sw-row-desc">Temperature & humidity readings</div></div></div>
+        <div class="sw-row"><div class="sw-dot g"></div><div><div class="sw-row-name">Adafruit SSD1306</div><div class="sw-row-desc">OLED display driver</div></div></div>
+        <div class="sw-row"><div class="sw-dot g"></div><div><div class="sw-row-name">Adafruit GFX</div><div class="sw-row-desc">Graphics library for OLED</div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- CIRCUIT -->
+<section class="section reveal" id="circuit">
+  <div class="section-eyebrow">Wiring Guide</div>
+  <h2 class="section-title">Circuit connections</h2>
+  <p class="section-sub">All pin-level connections for every module in the build.</p>
+  <div class="pin-grid">
+    <div class="pin-block reveal reveal-delay-1">
+      <div class="pin-block-title">ESP32 → Relay</div>
+      <div class="pin-row"><span>GPIO 23</span><span class="pin-val">IN1</span></div>
+      <div class="pin-row"><span>GPIO 22</span><span class="pin-val">IN2</span></div>
+      <div class="pin-row"><span>VIN (5V)</span><span class="pin-val">VCC</span></div>
+      <div class="pin-row"><span>GND</span><span class="pin-val">GND</span></div>
+    </div>
+    <div class="pin-block reveal reveal-delay-2">
+      <div class="pin-block-title">DHT11 Sensor</div>
+      <div class="pin-row"><span>VCC</span><span class="pin-val">3.3V</span></div>
+      <div class="pin-row"><span>GND</span><span class="pin-val">GND</span></div>
+      <div class="pin-row"><span>DATA</span><span class="pin-val">GPIO 4</span></div>
+    </div>
+    <div class="pin-block reveal reveal-delay-3">
+      <div class="pin-block-title">OLED Display (I2C)</div>
+      <div class="pin-row"><span>VCC</span><span class="pin-val">3.3V</span></div>
+      <div class="pin-row"><span>GND</span><span class="pin-val">GND</span></div>
+      <div class="pin-row"><span>SDA</span><span class="pin-val">GPIO 18</span></div>
+      <div class="pin-row"><span>SCL</span><span class="pin-val">GPIO 19</span></div>
+    </div>
+    <div class="pin-block reveal reveal-delay-1">
+      <div class="pin-block-title">AC Load (230V)</div>
+      <div class="pin-row"><span>Live (L)</span><span class="pin-val">COM</span></div>
+      <div class="pin-row"><span>NO terminal</span><span class="pin-val">Load VE+</span></div>
+      <div class="pin-row"><span>Neutral (N)</span><span class="pin-val">Direct Load</span></div>
+    </div>
+  </div>
+  <div class="circuit-img-wrap reveal" onclick="openLightbox('images/Circuit_Diagram.jpg','Circuit Diagram — Full Wiring')">
+    <img src="images/Circuit_Diagram.jpg" alt="Circuit Diagram">
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- HARDWARE PHOTOS -->
+<section class="section reveal" id="hardware">
+  <div class="section-eyebrow">Build Photos</div>
+  <h2 class="section-title">Hardware in action</h2>
+  <p class="section-sub">Click any photo to view full size.</p>
+  <div class="photos-grid">
+    <div class="photo-item reveal" onclick="openLightbox('images/Hardware1.jpg','Complete Setup — Breadboard, ESP32, Relay, Loads')">
+      <img src="images/Hardware1.jpg" alt="Full Setup">
+      <div class="photo-zoom-icon">🔍</div>
+      <div class="photo-caption">Complete Setup — All Components</div>
+    </div>
+    <div class="photo-item reveal reveal-delay-1" onclick="openLightbox('images/Hardware2.jpg','Breadboard — ESP32, Relay, OLED, DHT11')">
+      <img src="images/Hardware2.jpg" alt="Breadboard">
+      <div class="photo-zoom-icon">🔍</div>
+      <div class="photo-caption">Breadboard Close-up</div>
+    </div>
+    <div class="photo-item reveal reveal-delay-2" onclick="openLightbox('images/Hardware3.png','OLED Display — Live Temp, Humidity & Status')">
+      <img src="images/Hardware3.png" alt="OLED">
+      <div class="photo-zoom-icon">🔍</div>
+      <div class="photo-caption">OLED Display</div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- DASHBOARD -->
+<section class="section reveal" id="dashboard">
+  <div class="section-eyebrow">Web Interface</div>
+  <h2 class="section-title">Browser dashboard</h2>
+  <p class="section-sub">Hosted directly on ESP32 — open in any browser on the same WiFi network. No internet, no app needed.</p>
+  <div class="dash-shell">
+    <div class="dash-titlebar">
+      <div class="wb r"></div><div class="wb y"></div><div class="wb g"></div>
+      <div class="dash-url">192.168.x.x</div>
+    </div>
+    <div class="dash-body">
+      <div class="dash-screenshot" onclick="openLightbox('images/Dashboard1.png','Web Dashboard — ESP32 Control Panel')">
+        <img src="images/Dashboard1.png" alt="Dashboard">
+      </div>
+      <div class="feature-list">
+        <div class="feature-item reveal reveal-delay-1"><div class="fi-icon">🌡️</div><div><div class="fi-title">Live Environment Data</div><div class="fi-desc">Temperature & humidity from DHT11, updated in real-time on dashboard.</div></div></div>
+        <div class="feature-item reveal reveal-delay-2"><div class="fi-icon">💡</div><div><div class="fi-title">One-tap Control</div><div class="fi-desc">Toggle Light and Fan with single tap. Shows current ON/OFF state.</div></div></div>
+        <div class="feature-item reveal reveal-delay-3"><div class="fi-icon">📡</div><div><div class="fi-title">No Internet Required</div><div class="fi-desc">Works entirely on local WiFi — hotspot + ESP32 web server.</div></div></div>
+        <div class="feature-item reveal"><div class="fi-icon">📱</div><div><div class="fi-title">Mobile Responsive</div><div class="fi-desc">Works on any device — phone, tablet, or laptop browser.</div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- HOW IT WORKS -->
+<section class="section reveal">
+  <div class="section-eyebrow">System Flow</div>
+  <h2 class="section-title">How it works</h2>
+  <p class="section-sub">From power-on to controlling real 230V AC loads.</p>
+  <div class="steps">
+    <div class="step reveal"><div class="step-num">01</div><div><div class="step-title">ESP32 boots and connects to WiFi</div><div class="step-desc">On power-up, ESP32 auto-connects to saved hotspot and starts web server on port 80. IP address shown on OLED display.</div><div class="step-tags"><span class="step-tag">WiFi.begin()</span><span class="step-tag">WebServer(80)</span><span class="step-tag">OLED</span></div></div></div>
+    <div class="step reveal"><div class="step-num">02</div><div><div class="step-title">Browser opens the dashboard</div><div class="step-desc">User connects to same hotspot, opens IP in browser. ESP32 serves complete HTML/CSS/JS dashboard.</div><div class="step-tags"><span class="step-tag">HTTP GET /</span><span class="step-tag">handleRoot()</span></div></div></div>
+    <div class="step reveal"><div class="step-num">03</div><div><div class="step-title">User taps Light or Fan toggle</div><div class="step-desc">Dashboard sends HTTP request to ESP32 (/relay1/on). ESP32 drives GPIO 23 or 22 LOW to activate relay.</div><div class="step-tags"><span class="step-tag">fetch('/relay1/on')</span><span class="step-tag">GPIO 23/22</span><span class="step-tag">Active LOW</span></div></div></div>
+    <div class="step reveal"><div class="step-num">04</div><div><div class="step-title">Relay switches the 230V AC load</div><div class="step-desc">Relay coil energizes, switch closes COM→NO, completing 230V circuit to bulb or fan. Load turns on.</div><div class="step-tags"><span class="step-tag">COM → NO</span><span class="step-tag">230V AC</span><span class="step-tag">Click!</span></div></div></div>
+    <div class="step reveal"><div class="step-num">05</div><div><div class="step-title">DHT11 updates OLED + Dashboard</div><div class="step-desc">DHT11 readings refresh continuously. OLED shows live temp/humidity/relay state. Dashboard updates on reload.</div><div class="step-tags"><span class="step-tag">DHT.readTemperature()</span><span class="step-tag">SSD1306</span></div></div></div>
+  </div>
+</section>
+
+
+<div class="divider"></div>
+
+<!-- REPORT -->
+<section class="section reveal" id="report">
+  <div class="section-eyebrow">Project Document</div>
+  <h2 class="section-title">Mini project report</h2>
+  <p class="section-sub">This section includes the same report used for the project submission, along with a direct download button for quick access.</p>
+
+  <div class="report-card">
+    <div class="report-layout">
+      <div>
+        <div class="section-eyebrow" style="margin-bottom:8px">Report Overview</div>
+        <h3 style="font-family:'Syne',sans-serif;font-size:1.5rem;font-weight:800;margin-bottom:10px;color:var(--text);">Smart Home Automation Using ESP32 Microcontroller</h3>
+        <p class="report-desc">
+          This mini project report covers the aim, objectives, theory, components, circuit connections,
+          procedure, working principle, observations, result, conclusion, safety precautions, applications,
+          future scope, screenshots, viva questions, and references for the complete ESP32-based smart home automation system.
+        </p>
+
+        <div class="report-meta">
+          <div class="report-meta-box">
+            <div class="report-meta-label">Department</div>
+            <div class="report-meta-value">Electrical Engineering</div>
+          </div>
+          <div class="report-meta-box">
+            <div class="report-meta-label">Project Type</div>
+            <div class="report-meta-value">Mini Project Report</div>
+          </div>
+          <div class="report-meta-box">
+            <div class="report-meta-label">Student</div>
+            <div class="report-meta-value">Shreyash</div>
+          </div>
+          <div class="report-meta-box">
+            <div class="report-meta-label">Core Topics</div>
+            <div class="report-meta-value">ESP32 · Relay · DHT11 · OLED</div>
+          </div>
+        </div>
+
+        <div class="report-actions">
+          <a class="cta-btn cta-primary" href="Smart_Home_Automation_Report.pdf" download>⬇ Download Full Report</a>
+          <a class="cta-btn cta-secondary" href="#circuit">🔌 View Circuit Section</a>
+        </div>
+      </div>
+
+      <div class="report-points">
+        <div class="report-point">
+          <div class="report-point-title">What the report includes</div>
+          <div class="report-point-desc">Aim, objectives, theory, hardware/software list, complete wiring, working principle, observations, result, and conclusion.</div>
+        </div>
+        <div class="report-point">
+          <div class="report-point-title">Why it is useful</div>
+          <div class="report-point-desc">It can be used directly for college submission, viva preparation, and project explanation during presentation.</div>
+        </div>
+        <div class="report-point">
+          <div class="report-point-title">Matched with this website</div>
+          <div class="report-point-desc">The report content matches the same project shown on this webpage, including the dashboard, circuit diagram, and hardware photos.</div>
+        </div>
+        <div class="report-point">
+          <div class="report-point-title">Download option</div>
+          <div class="report-point-desc">A direct PDF download button is included so the report can be opened or saved quickly from the website itself.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-brand">SMART<span>HOME</span> <span style="color:var(--muted);font-weight:400;font-size:0.84rem">— ESP32 IoT Project</span></div>
+  <div class="footer-note">Shreyash · B.Tech Electrical Engineering · 2023–2027</div>
+  <div class="footer-tags">
+    <div class="footer-tag">ESP32</div>
+    <div class="footer-tag">IoT</div>
+    <div class="footer-tag">Home Automation</div>
+    <div class="footer-tag">Arduino</div>
+  </div>
+</footer>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" onclick="closeLightboxOnBg(event)">
+  <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+  <button class="lightbox-nav lightbox-prev" onclick="changePhoto(-1)">‹</button>
+  <img class="lightbox-img" id="lightbox-img" src="" alt="">
+  <button class="lightbox-nav lightbox-next" onclick="changePhoto(1)">›</button>
+  <div class="lightbox-caption" id="lightbox-caption"></div>
+</div>
+
+<script>
+// Nav scroll
+window.addEventListener('scroll',()=>{
+  document.getElementById('navbar').classList.toggle('scrolled',window.scrollY>20);
+});
+
+// Scroll reveal
+const revealEls = document.querySelectorAll('.reveal');
+const observer = new IntersectionObserver(entries=>{
+  entries.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('visible'); observer.unobserve(e.target); }});
+},{threshold:0.12});
+revealEls.forEach(el=>observer.observe(el));
+
+// Lightbox
+const photos = [
+  {src:'images/Hardware1.jpg', cap:'Complete Setup — All Components'},
+  {src:'images/Hardware2.jpg', cap:'Breadboard Close-up'},
+  {src:'images/Hardware3.png', cap:'OLED Display — Live Data'},
+  {src:'images/Dashboard1.png', cap:'Web Dashboard — ESP32 Control Panel'},
+  {src:'images/Circuit_Diagram.jpg', cap:'Circuit Diagram — Full Wiring'},
+];
+let currentIdx = 0;
+
+function openLightbox(src, cap){
+  currentIdx = photos.findIndex(p=>p.src===src);
+  if(currentIdx===-1) currentIdx=0;
+  document.getElementById('lightbox-img').src=src;
+  document.getElementById('lightbox-caption').textContent=cap;
+  document.getElementById('lightbox').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+function closeLightbox(){
+  document.getElementById('lightbox').classList.remove('open');
+  document.body.style.overflow='';
+}
+function closeLightboxOnBg(e){
+  if(e.target===document.getElementById('lightbox')) closeLightbox();
+}
+function changePhoto(dir){
+  currentIdx=(currentIdx+dir+photos.length)%photos.length;
+  const p=photos[currentIdx];
+  const img=document.getElementById('lightbox-img');
+  img.style.opacity='0';
+  img.style.transform='scale(0.92)';
+  setTimeout(()=>{
+    img.src=p.src;
+    document.getElementById('lightbox-caption').textContent=p.cap;
+    img.style.opacity='1';
+    img.style.transform='scale(1)';
+  },180);
+}
+document.addEventListener('keydown',e=>{
+  if(document.getElementById('lightbox').classList.contains('open')){
+    if(e.key==='Escape') closeLightbox();
+    if(e.key==='ArrowLeft') changePhoto(-1);
+    if(e.key==='ArrowRight') changePhoto(1);
+  }
+});
+</script>
+</body>
+</html>
